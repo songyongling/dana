@@ -1,0 +1,182 @@
+
+class RoomSocketPort {
+  static const String priv_inroom = "priv_inroom"; // 进入房间
+  static const String getVoiceList = "voice_getVoiceList"; //获取麦序列表
+  static const String message_chat = "message_chat"; // 发送公聊
+  static const String message_emoticon = "message_emoticon"; // 发送表情
+  static const String voice_up = "voice_up"; // 上麦
+  static const String voice_down = "voice_down"; // 下麦
+  static const String priv_freeSeat =
+      "priv_freeSeat"; // 切换麦序模式(自由模式/邀请模式) 1 开启 2关闭
+  static const String priv_welcome = "priv_welcome"; // 开关房间欢迎消息 状态 1 开启 2关闭
+  static const String priv_closeChat = "priv_closeChat"; //关闭公聊 状态 1 开启 2关闭
+  static const String voice_voiceVolume = "voice_voiceVolume"; //上报说话音量
+  static const String priv_banChat = "priv_banChat"; //禁止五级以下用户发言开关 状态 1 开启 2关闭
+  static const String voice_voiceClose = "voice_voiceClose"; //闭麦
+  static const String priv_blackUpdate = "priv_blackUpdate"; //拉黑/取消拉黑 房间黑名单
+  static const String priv_lockRoom = "priv_lockRoom"; //锁定房间
+  static const String priv_unlockRoom = "priv_unlockRoom"; //解锁房间
+  static const String voice_clearRank = "voice_clearRank"; //清空魅力值
+  static const String pk_createPk = "pk_createPk"; //创建pk
+  static const String pk_getPkInfo = "pk_getPkInfo"; //查询房间是否开启pk
+  static const String priv_clearChat = "priv_clearChat"; //清公聊
+  static const String gift_send = "gift_send"; //送礼
+  static const String pk_cancelPk = "pk_cancelPk"; //取消pk
+  static const String priv_stopChat = "priv_stopChat"; //禁言
+  static const String priv_kickOut = "priv_kickOut"; //踢人
+  static const String voice_invite = "voice_invite"; //邀请上麦
+  static const String voice_inviteAgree = "voice_inviteAgree"; //同意上麦邀请
+  static const String gift_sendbag = "gift_sendbag"; //清空库存礼物
+}
+
+
+
+////--------------------------Socket使用例子
+/// 上麦
+sendSocket(RoomSocketPort.voice_up, bodyJson字符串: {"seat": seat});
+
+/// 下麦
+ tuid: 被访问者的用户ID，类型String
+sendSocket(RoomSocketPort.voice_down, bodyJson字符串: {"tuid": tuid});
+
+
+  /// 切换麦序模式(自由模式/邀请模式) 	状态 1 开启 2关闭
+  switchUpMicStatus(String status) {
+    sendSocket(RoomSocketPort.priv_freeSeat, bodyJson字符串: {"status": status});
+  }
+
+  ///  开关房间欢迎消息 状态 1 开启 2关闭
+  switchWelcomeStatus(String status) {
+    sendSocket(RoomSocketPort.priv_welcome, bodyJson字符串: {"status": status});
+  }
+
+  
+  /// 关闭公聊 状态 1 开启 2关闭
+  switchPublicChatStatus(String status) {
+    DialogUtils.pageLoading();
+    sendSocket(RoomSocketPort.priv_closeChat, bodyJson字符串: {"status": status},onSuccess: (a){
+      DialogUtils.pageLoadingDismiss();
+    },onError: (a,b){
+      DialogUtils.pageLoadingDismiss();
+    });
+  }
+
+  /// 禁止五级以下用户发言开关 状态 1 开启 2关闭
+  switchBanChatStatus(String status) {
+    sendSocket(RoomSocketPort.priv_banChat, bodyJson字符串: {"status": status});
+  }
+
+  /// 上报说话音量
+  reportVoiceVolume(String volume) {
+    sendSocket(RoomSocketPort.voice_voiceVolume, bodyJson字符串: {"volume": volume});
+  }
+
+  /// 闭麦
+  /// tuid 用户uid
+  /// status 1开 2关
+  voiceClose(String tuid, String status,{bool loading = false,NetSuccessCallback? onSuccess,}) async{
+    bool flag = await PermissionManager.instance.hasRecordPermission();
+    if (flag) {
+      sendSocket(RoomSocketPort.voice_voiceClose,
+          bodyJson字符串: {"tuid": tuid, "status": status},loading: loading,onSuccess: (res){
+             onSuccess?.call(res);
+          });
+    } else {
+      PermissionManager.instance.requestRecordPermission(NavigationService.ctx!,
+              () {
+        sendSocket(RoomSocketPort.voice_voiceClose,
+                    bodyJson字符串: {"tuid": tuid, "status": status},loading: loading,onSuccess: (res){
+              onSuccess?.call(res);
+            });
+      });
+    }
+  }
+
+  /// 拉黑/取消拉黑 房间黑名单
+  /// type类型 1拉黑 2取消拉黑
+  roomBlackOperation(String uid, String type) {
+    RoomLogic? roomLogic = RoomLogic.get(tag: scTag);
+    sendSocket(RoomSocketPort.priv_blackUpdate, bodyJson字符串: {
+      "rid": roomLogic?.inRoomEntity.value?.roomInfo?.uid ?? "",
+      "fuid": Get.find<RootLogic>().userInfo.value?.uid ?? "",
+      "uid": uid,
+      "type": type
+    });
+  }
+
+  ///锁定房间
+  roomLock(String psd) {
+    if (psd.length < 4) {
+      return;
+    }
+    sendSocket(RoomSocketPort.priv_lockRoom, bodyJson字符串: {"password": psd});
+  }
+
+  ///解锁房间
+  roomUnlock() {
+    sendSocket(RoomSocketPort.priv_unlockRoom);
+  }
+
+  ///清空魅力值
+  clearRank({String? tuid,bool loading = false}) {
+    sendSocket(RoomSocketPort.voice_clearRank, bodyJson字符串: {"tuid": tuid ?? ""},loading: loading);
+  }
+
+  ///清公聊
+  clearPublicChat() {
+    sendSocket(RoomSocketPort.priv_clearChat);
+  }
+
+  ///取消pk
+  cancelPK() {
+    RoomLogic? roomLogic = RoomLogic.get(tag: scTag);
+    sendSocket(RoomSocketPort.pk_cancelPk, bodyJson字符串: {
+      "rid": roomLogic?.ruid ?? "",
+      "fuid": Get.find<RootLogic>().userInfo.value?.uid ?? "",
+    });
+  }
+
+  ///禁言
+  stopChat(String uid, String mins,{bool loading = false}) {
+    sendSocket(RoomSocketPort.priv_stopChat, bodyJson字符串: {
+      "tuid": uid,
+      "duration": int.parse(mins),
+    },loading: loading);
+  }
+
+  ///踢人
+  kickOut(String rid, String fuid, String uid, String mins,{bool loading = false,NetSuccessCallback? onSuccess}) {
+    sendSocket(RoomSocketPort.priv_kickOut, bodyJson字符串: {
+      "rid": rid,
+      "fuid": fuid,
+      "uid": uid,
+      "duration": int.parse(mins),
+    },loading: loading,onSuccess: onSuccess);
+  }
+
+  ///邀请上麦
+  voiceInvite(String seat, String tuid,{bool loading = false,NetSuccessCallback? onSuccess}) {
+    sendSocket(RoomSocketPort.voice_invite, bodyJson字符串: {
+      "seat": seat,
+      "tuid": tuid,
+    },loading: loading,onSuccess: onSuccess);
+  }
+
+  ///同意邀请上麦
+  voiceInviteAgree() {
+    sendSocket(RoomSocketPort.voice_inviteAgree, bodyJson字符串: {
+      "seat": "",
+    });
+  }
+
+  ///获取麦序列表
+  getVoiceList() {
+    sendSocket(RoomSocketPort.getVoiceList);
+  }
+
+  ///查看pk详情
+  getPKInfo() {
+    sendSocket(RoomSocketPort.pk_getPkInfo, bodyJson字符串: {
+      "rid": RoomLogic.get(tag: scTag)?.ruid ?? "",
+    });
+  }
